@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #f8fafc;
+    font-family: 'Courier New', monospace;
+    color: #1e293b;
+    min-height: 100vh;
+  }
+
+  /* ---- TABS ---- */
+  .tabs {
+    display: flex;
+    justify-content: center;
+    gap: 0;
+    padding: 20px 16px 0;
+    border-bottom: 2px solid #e2e8f0;
+    background: #f8fafc;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .tab-btn {
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    padding: 10px 20px;
+    border: 1px solid #e2e8f0;
+    border-bottom: none;
+    background: #f1f5f9;
+    color: #64748b;
+    cursor: pointer;
+    transition: all 0.2s;
+    border-radius: 8px 8px 0 0;
+    margin: 0 3px;
+    outline: none;
+  }
+  .tab-btn:hover { background: #e2e8f0; color: #334155; }
+  .tab-btn.active {
+    background: #fff;
+    color: #1e293b;
+    font-weight: bold;
+    border-color: #e2e8f0;
+    border-bottom: 2px solid #fff;
+    margin-bottom: -2px;
+  }
+  .tab-btn .num {
+    display: inline-block;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: #e2e8f0;
+    color: #475569;
+    font-size: 10px;
+    line-height: 18px;
+    text-align: center;
+    margin-right: 6px;
+    font-weight: bold;
+  }
+  .tab-btn.active .num { background: #6366f1; color: #fff; }
+
+  /* ---- PANELS ---- */
+  .panel { display: none; padding: 24px 16px; flex-direction: column; align-items: center; }
+  .panel.active { display: flex; }
+
+  h2 { font-size: 15px; color: #334155; margin-bottom: 4px; letter-spacing: 0.5px; text-align: center; }
+  .subtitle { font-size: 11px; color: #94a3b8; margin-bottom: 20px; text-align: center; }
+  .charts { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; }
+  .chart-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .chart-title { font-size: 13px; font-weight: bold; color: #475569; text-align: center; }
+  canvas { border-radius: 10px; border: 1px solid #e2e8f0; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+  .badge { font-size: 11px; padding: 3px 10px; border-radius: 20px; margin-top: 2px; }
+  .badge-bad  { background: #fee2e2; color: #b91c1c; }
+  .badge-good { background: #dcfce7; color: #15803d; }
+  .badge-slow { background: #fee2e2; color: #b91c1c; }
+  .badge-fast { background: #dcfce7; color: #15803d; }
+  .info-box {
+    margin-top: 18px;
+    max-width: 580px;
+    width: 100%;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px 18px;
+    font-size: 12px;
+    color: #475569;
+    line-height: 1.8;
+    text-align: center;
+    min-height: 52px;
+    transition: background 0.3s;
+  }
+  .slider-wrap {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 18px; font-size: 12px; color: #475569;
+  }
+  input[type=range] { width: 200px; accent-color: #6366f1; }
+  .error-val { font-weight: bold; color: #1e293b; min-width: 40px; }
+  .summary-box {
+    margin-top: 16px;
+    max-width: 580px; width: 100%;
+    background: #fff; border: 1px solid #e2e8f0;
+    border-radius: 10px; padding: 14px 20px;
+    font-size: 11.5px; color: #475569; line-height: 1.9;
+  }
+</style>
+</head>
+<body>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab-btn active" onclick="showTab(1)">
+    <span class="num">1</span>Differentiable Everywhere
+  </button>
+  <button class="tab-btn" onclick="showTab(2)">
+    <span class="num">2</span>Penalizes Large Errors
+  </button>
+  <button class="tab-btn" onclick="showTab(3)">
+    <span class="num">3</span>Closed-Form Solution
+  </button>
+</div>
+
+<!-- ===================== PANEL 1 ===================== -->
+<div class="panel active" id="panel1">
+  <h2>Why Squares? — Reason #1: Differentiable Everywhere</h2>
+  <p class="subtitle">Watch the tangent line sweep across both loss functions</p>
+  <div class="charts">
+    <div class="chart-wrap">
+      <div class="chart-title">L1 Loss: |error|</div>
+      <canvas id="abs" width="250" height="220"></canvas>
+      <div class="badge badge-bad">✗ not differentiable at 0</div>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">L2 Loss: error²</div>
+      <canvas id="sq" width="250" height="220"></canvas>
+      <div class="badge badge-good">✓ smooth gradient everywhere</div>
+    </div>
+  </div>
+  <div class="info-box" id="info1">Initializing...</div>
+</div>
+
+<!-- ===================== PANEL 2 ===================== -->
+<div class="panel" id="panel2">
+  <h2>Why Squares? — Reason #2: Large Errors Are Penalized More</h2>
+  <p class="subtitle">Drag the slider to change the error — watch how L1 and L2 penalties grow differently</p>
+  <div class="slider-wrap">
+    <span>error =</span>
+    <input type="range" id="slider2" min="0.1" max="5" step="0.05" value="1">
+    <span class="error-val" id="errVal2">1.00</span>
+  </div>
+  <canvas id="c2" width="560" height="300"></canvas>
+  <div class="info-box" id="info2"></div>
+</div>
+
+<!-- ===================== PANEL 3 ===================== -->
+<div class="panel" id="panel3">
+  <h2>Why Squares? — Reason #3: Closed-Form Solution</h2>
+  <p class="subtitle">Gradient Descent takes many steps — OLS gets there in one shot</p>
+  <div class="charts">
+    <div class="chart-wrap">
+      <div class="chart-title">Gradient Descent<br><span style="font-size:10px;color:#94a3b8">iterative, step by step</span></div>
+      <canvas id="gd" width="255" height="240"></canvas>
+      <div class="badge badge-slow" id="stepBadge">step 0</div>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">Closed-Form: β = (XᵀX)⁻¹Xᵀy<br><span style="font-size:10px;color:#94a3b8">direct, one calculation</span></div>
+      <canvas id="cf" width="255" height="240"></canvas>
+      <div class="badge badge-fast">1 step. Done.</div>
+    </div>
+  </div>
+  <div class="info-box" id="info3">Watch Gradient Descent slowly walk down the loss surface toward the minimum...</div>
+  <div class="summary-box">
+    <div style="font-weight:bold;color:#334155;margin-bottom:8px;font-size:12px;">💡 But wait — why still use squares if GD works on anything?</div>
+    <div style="display:grid;grid-template-columns:20px 1fr;gap:2px 8px;align-items:start;">
+      <span style="color:#6366f1;font-weight:bold;">1.</span>
+      <span><b>Small data → exact answer.</b> Closed-form is faster and perfectly precise — no learning rate to tune, no convergence to wait for.</span>
+      <span style="color:#6366f1;font-weight:bold;">2.</span>
+      <span><b>Differentiable everywhere.</b> Squared loss has a smooth gradient — GD steps are stable and predictable (recall Reason #1).</span>
+      <span style="color:#6366f1;font-weight:bold;">3.</span>
+      <span><b>Penalizes outliers strongly.</b> Squares make the model "care more" about large mistakes (recall Reason #2).</span>
+      <span style="color:#6366f1;font-weight:bold;">4.</span>
+      <span><b>GD shines at scale.</b> Millions of rows, thousands of features, custom losses — then GD wins. For classic linear regression, squares + closed-form is still the default.</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---- TAB SWITCHING ----
+function showTab(n) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel' + n).classList.add('active');
+  document.querySelectorAll('.tab-btn')[n-1].classList.add('active');
+}
+
+// ===================== PANEL 1 LOGIC =====================
+const PAD1 = 30, RANGE1 = 3.2, TOTAL1 = 300;
+function getX1(frame) {
+  const t = frame % (TOTAL1 * 2);
+  const norm = t < TOTAL1 ? t / TOTAL1 : 2 - t / TOTAL1;
+  return -3 + norm * 6;
+}
+function setupChart1(id, fnY, gradFn, color) {
+  const canvas = document.getElementById(id);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  function toC(x, y) {
+    return [PAD1 + ((x + RANGE1) / (2*RANGE1)) * (W-2*PAD1),
+            H - PAD1 - (y / (RANGE1*1.1)) * (H-2*PAD1)];
+  }
+  function drawBase() {
+    ctx.clearRect(0,0,W,H); ctx.fillStyle='#f8fafc'; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='rgba(100,116,139,0.12)'; ctx.lineWidth=1;
+    for(let i=-3;i<=3;i++){const[gx]=toC(i,0);ctx.beginPath();ctx.moveTo(gx,PAD1);ctx.lineTo(gx,H-PAD1);ctx.stroke();}
+    for(let i=0;i<=3;i++){const[,gy]=toC(0,i);ctx.beginPath();ctx.moveTo(PAD1,gy);ctx.lineTo(W-PAD1,gy);ctx.stroke();}
+    ctx.strokeStyle='rgba(30,41,59,0.3)'; ctx.lineWidth=1.5;
+    const[ax0,ay]=toC(-RANGE1,0),[ax1]=toC(RANGE1,0),[axM]=toC(0,0),[,ayTop]=toC(0,RANGE1);
+    ctx.beginPath();ctx.moveTo(ax0,ay);ctx.lineTo(ax1,ay);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(axM,ayTop);ctx.lineTo(axM,ay);ctx.stroke();
+    ctx.fillStyle='rgba(30,41,59,0.35)'; ctx.font='10px Courier New';
+    ctx.fillText('error',ax1-28,ay+13); ctx.fillText('loss',axM+4,ayTop-4);
+    ctx.beginPath(); ctx.strokeStyle=color; ctx.lineWidth=2.5;
+    ctx.shadowColor=color; ctx.shadowBlur=4;
+    let first=true;
+    for(let px=PAD1;px<=W-PAD1;px++){
+      const xv=(px-PAD1)/(W-2*PAD1)*(2*RANGE1)-RANGE1, yv=fnY(xv), [cx,cy]=toC(xv,yv);
+      if(first){ctx.moveTo(cx,cy);first=false;}else ctx.lineTo(cx,cy);
+    }
+    ctx.stroke(); ctx.shadowBlur=0;
+  }
+  return { draw(x) {
+    drawBase();
+    const y=fnY(x), g=gradFn(x), [cx,cy]=toC(x,y);
+    ctx.beginPath(); ctx.arc(cx,cy,5.5,0,Math.PI*2);
+    ctx.fillStyle=color; ctx.shadowColor=color; ctx.shadowBlur=10; ctx.fill(); ctx.shadowBlur=0;
+    if(g===null){
+      const tl0=x-1.2,tl1=x-0.05,tr0=x+0.05,tr1=x+1.2;
+      const[t0x,t0y]=toC(tl0,fnY(tl0)),[t1x,t1y]=toC(tl1,fnY(tl1));
+      ctx.beginPath();ctx.strokeStyle='rgba(249,115,22,0.7)';ctx.lineWidth=2;ctx.setLineDash([5,3]);
+      ctx.moveTo(t0x,t0y);ctx.lineTo(t1x,t1y);ctx.stroke();
+      const[t2x,t2y]=toC(tr0,fnY(tr0)),[t3x,t3y]=toC(tr1,fnY(tr1));
+      ctx.beginPath();ctx.moveTo(t2x,t2y);ctx.lineTo(t3x,t3y);ctx.stroke();ctx.setLineDash([]);
+      ctx.strokeStyle='#dc2626';ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.moveTo(cx,cy-16);ctx.lineTo(cx,cy+16);ctx.stroke();
+      ctx.fillStyle='#dc2626';ctx.font='bold 11px Courier New';ctx.fillText('slope = ???',cx+8,cy-10);
+    } else {
+      const tx0=x-1.3,tx1=x+1.3,ty0=y+g*(tx0-x),ty1=y+g*(tx1-x);
+      const[tc0x,tc0y]=toC(tx0,ty0),[tc1x,tc1y]=toC(tx1,ty1);
+      ctx.beginPath();ctx.strokeStyle='#f97316';ctx.lineWidth=2;ctx.setLineDash([5,3]);
+      ctx.moveTo(tc0x,tc0y);ctx.lineTo(tc1x,tc1y);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle='#f97316';ctx.font='bold 11px Courier New';
+      ctx.fillText(`slope = ${g.toFixed(1)}`,cx+(x>2?-90:8),cy-10);
+    }
+  }};
+}
+const absChart = setupChart1('abs', x=>Math.abs(x), x=>Math.abs(x)<0.07?null:(x>0?1:-1), '#0284c7');
+const sqChart  = setupChart1('sq',  x=>x*x,          x=>2*x, '#6366f1');
+const info1El  = document.getElementById('info1');
+let frame1=0, tick1=0;
+function animate1() {
+  tick1++; if(tick1%3===0) frame1++;
+  const x = getX1(frame1);
+  absChart.draw(x); sqChart.draw(x);
+  const absG = Math.abs(x)<0.07?null:(x>0?1:-1), sqG=2*x;
+  if(absG===null){
+    info1El.style.background='#fff5f5';
+    info1El.innerHTML=`<b style="color:#dc2626">⚠ error ≈ 0 — |error| has no gradient here!</b><br>Left slope = −1, right slope = +1. They disagree — calculus breaks down. The optimizer is stuck.`;
+  } else {
+    info1El.style.background='#fff';
+    info1El.innerHTML=`error = <b style="color:#0284c7">${x.toFixed(2)}</b> &nbsp;|&nbsp; L1 slope = <b style="color:#0284c7">${absG.toFixed(1)}</b> (always ±1) &nbsp;|&nbsp; L2 slope = <b style="color:#6366f1">${sqG.toFixed(2)}</b> (scales with error)<br>L2 gives richer gradient signal — larger error → stronger push toward minimum.`;
+  }
+  requestAnimationFrame(animate1);
+}
+animate1();
+
+// ===================== PANEL 2 LOGIC =====================
+const c2 = document.getElementById('c2');
+const ctx2 = c2.getContext('2d');
+const W2=c2.width, H2=c2.height;
+const slider2=document.getElementById('slider2'), errVal2El=document.getElementById('errVal2'), info2El=document.getElementById('info2');
+const LPAD=60,RPAD=30,TPAD=40,BPAD=50;
+const chartW2=W2-LPAD-RPAD, chartH2=H2-TPAD-BPAD;
+const barGap=40, barW2=(chartW2-barGap*3)/4;
+let targetErr2=1.0, curErr2=1.0, autoT2=0, autoDir2=1, userTouched2=false;
+slider2.addEventListener('mousedown',()=>userTouched2=true);
+slider2.addEventListener('touchstart',()=>userTouched2=true);
+slider2.addEventListener('input',()=>{ targetErr2=parseFloat(slider2.value); errVal2El.textContent=targetErr2.toFixed(2); });
+function draw2(err) {
+  ctx2.clearRect(0,0,W2,H2); ctx2.fillStyle='#f8fafc'; ctx2.fillRect(0,0,W2,H2);
+  const l1=Math.abs(err),l2=err*err,l1b=1,l2b=1,maxVal=Math.max(l2,25)*1.15;
+  const barTop=v=>TPAD+chartH2-(v/maxVal)*chartH2, barH=v=>(v/maxVal)*chartH2;
+  const gridVals=[0,5,10,15,20,25].filter(v=>v<=maxVal);
+  ctx2.strokeStyle='rgba(100,116,139,0.12)'; ctx2.lineWidth=1;
+  ctx2.fillStyle='rgba(100,116,139,0.5)'; ctx2.font='10px Courier New';
+  for(const gv of gridVals){
+    const gy=TPAD+chartH2-(gv/maxVal)*chartH2;
+    ctx2.beginPath();ctx2.moveTo(LPAD,gy);ctx2.lineTo(W2-RPAD,gy);ctx2.stroke();
+    ctx2.fillText(gv.toFixed(0),LPAD-26,gy+4);
+  }
+  ctx2.strokeStyle='rgba(30,41,59,0.25)'; ctx2.lineWidth=1.5;
+  ctx2.beginPath();ctx2.moveTo(LPAD,TPAD);ctx2.lineTo(LPAD,TPAD+chartH2);ctx2.lineTo(W2-RPAD,TPAD+chartH2);ctx2.stroke();
+  const bx=[LPAD+barGap,LPAD+barGap+barW2+barGap*0.4,LPAD+barGap*2+barW2*2+barGap*0.2,LPAD+barGap*2+barW2*3+barGap*0.6];
+  function drawBar(x,val,color){
+    const bh=barH(val),by=barTop(val);
+    ctx2.fillStyle=color;
+    ctx2.beginPath();const r=5;
+    ctx2.moveTo(x,by+r);ctx2.arcTo(x,by,x+barW2,by,r);ctx2.arcTo(x+barW2,by,x+barW2,by+bh,r);
+    ctx2.lineTo(x+barW2,by+bh);ctx2.lineTo(x,by+bh);ctx2.closePath();ctx2.fill();
+  }
+  const g1x=bx[0]-8,g1w=bx[1]+barW2+8-bx[0]+8,g2x=bx[2]-8,g2w=bx[3]+barW2+8-bx[2]+8;
+  ctx2.fillStyle='rgba(2,132,199,0.06)';ctx2.beginPath();ctx2.roundRect(g1x,TPAD-10,g1w,chartH2+10,8);ctx2.fill();
+  ctx2.fillStyle='rgba(99,102,241,0.06)';ctx2.beginPath();ctx2.roundRect(g2x,TPAD-10,g2w,chartH2+10,8);ctx2.fill();
+  drawBar(bx[0],l1b,'#7dd3fc'); drawBar(bx[1],l1,'#0284c7');
+  drawBar(bx[2],l2b,'#a5b4fc'); drawBar(bx[3],l2,'#6366f1');
+  function valLabel(x,val,color){
+    ctx2.fillStyle=color;ctx2.font='bold 12px Courier New';ctx2.textAlign='center';
+    ctx2.fillText(val%1===0?val.toFixed(0):val.toFixed(1),x+barW2/2,barTop(val)-6);ctx2.textAlign='left';
+  }
+  valLabel(bx[0],l1b,'#0369a1');valLabel(bx[1],l1,'#0369a1');
+  valLabel(bx[2],l2b,'#4338ca');valLabel(bx[3],l2,'#4338ca');
+  ctx2.fillStyle='#64748b';ctx2.font='10px Courier New';ctx2.textAlign='center';
+  const baseY=TPAD+chartH2+16;
+  ctx2.fillText('error=1',bx[0]+barW2/2,baseY);ctx2.fillText(`error=${err.toFixed(1)}`,bx[1]+barW2/2,baseY);
+  ctx2.fillText('error=1',bx[2]+barW2/2,baseY);ctx2.fillText(`error=${err.toFixed(1)}`,bx[3]+barW2/2,baseY);
+  ctx2.textAlign='left';
+  ctx2.font='bold 12px Courier New';
+  ctx2.fillStyle='#0284c7';ctx2.textAlign='center';ctx2.fillText('L1: |error|',g1x+g1w/2,TPAD-18);
+  ctx2.fillStyle='#6366f1';ctx2.fillText('L2: error²',g2x+g2w/2,TPAD-18);ctx2.textAlign='left';
+  const r1=l1/l1b, r2=l2/l2b, arY=TPAD-4;
+  ctx2.strokeStyle='#0284c7';ctx2.lineWidth=1.5;ctx2.setLineDash([3,2]);
+  ctx2.beginPath();ctx2.moveTo(bx[0]+barW2/2,arY);ctx2.lineTo(bx[1]+barW2/2,arY);ctx2.stroke();ctx2.setLineDash([]);
+  ctx2.fillStyle='#0284c7';ctx2.font='bold 10px Courier New';ctx2.textAlign='center';
+  ctx2.fillText(`×${r1.toFixed(1)}`,(bx[0]+bx[1]+barW2)/2,arY-4);
+  ctx2.strokeStyle='#6366f1';ctx2.lineWidth=1.5;ctx2.setLineDash([3,2]);
+  ctx2.beginPath();ctx2.moveTo(bx[2]+barW2/2,arY);ctx2.lineTo(bx[3]+barW2/2,arY);ctx2.stroke();ctx2.setLineDash([]);
+  ctx2.fillStyle='#6366f1';ctx2.fillText(`×${r2.toFixed(1)}`,(bx[2]+bx[3]+barW2)/2,arY-4);ctx2.textAlign='left';
+  const ratio=r2/r1;
+  info2El.style.background=err<=1.05?'#fff':'#fefce8';
+  info2El.innerHTML=err<=1.05
+    ?`At error = 1: L1 penalty = <b style="color:#0284c7">${l1.toFixed(1)}</b>, L2 penalty = <b style="color:#6366f1">${l2.toFixed(1)}</b>. They're equal — no difference yet.`
+    :`Error grew <b>${err.toFixed(1)}×</b> → L1 grew <b style="color:#0284c7">${r1.toFixed(1)}×</b>, but L2 grew <b style="color:#6366f1">${r2.toFixed(1)}×</b>.<br>L2 punishes this error <b style="color:#dc2626">${ratio.toFixed(1)}× harder</b> than L1 — large outliers can't hide.`;
+}
+function animate2() {
+  curErr2+=(targetErr2-curErr2)*0.027; draw2(curErr2); requestAnimationFrame(animate2);
+}
+function autoSweep2() {
+  if(!userTouched2){ autoT2+=0.0027*autoDir2;
+    if(autoT2>=1){autoT2=1;autoDir2=-1;} if(autoT2<=0){autoT2=0;autoDir2=1;}
+    const val=1+autoT2*4; targetErr2=val; slider2.value=val; errVal2El.textContent=val.toFixed(2);
+  }
+  requestAnimationFrame(autoSweep2);
+}
+animate2(); autoSweep2();
+
+// ===================== PANEL 3 LOGIC =====================
+const OPT={b0:1,b1:2};
+function loss3(b0,b1){const d0=b0-OPT.b0,d1=b1-OPT.b1;return d0*d0+d1*d1+0.5*d0*d1;}
+const GW=255,GH=240,GPAD=30,B0_MIN=-0.8,B0_MAX=2.8,B1_MIN=0.2,B1_MAX=3.8;
+function gdToC(b0,b1){return[GPAD+(b0-B0_MIN)/(B0_MAX-B0_MIN)*(GW-2*GPAD),GH-GPAD-(b1-B1_MIN)/(B1_MAX-B1_MIN)*(GH-2*GPAD)];}
+function cfToC(b0,b1){return[GPAD+(b0-B0_MIN)/(B0_MAX-B0_MIN)*(GW-2*GPAD),GH-GPAD-(b1-B1_MIN)/(B1_MAX-B1_MIN)*(GH-2*GPAD)];}
+const LEVELS=[0.05,0.2,0.5,1.0,1.8,2.8,4.2];
+const COLORS=['#dbeafe','#bfdbfe','#93c5fd','#60a5fa','#3b82f6','#2563eb','#1d4ed8'];
+function drawContours3(ctx,W,H,pad){
+  const RES=2;
+  for(let px=pad;px<W-pad;px+=RES)for(let py=pad;py<H-pad;py+=RES){
+    const b0=B0_MIN+(px-pad)/(W-2*pad)*(B0_MAX-B0_MIN);
+    const b1=B1_MIN+(1-(py-pad)/(H-2*pad))*(B1_MAX-B1_MIN);
+    const l=loss3(b0,b1); let ci=LEVELS.length-1;
+    for(let i=0;i<LEVELS.length;i++){if(l<LEVELS[i]){ci=i;break;}}
+    ctx.fillStyle=COLORS[ci]; ctx.fillRect(px,py,RES,RES);
+  }
+  ctx.strokeStyle='rgba(255,255,255,0.5)'; ctx.lineWidth=1;
+  for(const lv of LEVELS)for(let px=pad;px<W-pad-RES;px+=RES)for(let py=pad;py<H-pad-RES;py+=RES){
+    const b0a=B0_MIN+(px-pad)/(W-2*pad)*(B0_MAX-B0_MIN),b1a=B1_MIN+(1-(py-pad)/(H-2*pad))*(B1_MAX-B1_MIN);
+    const b0b=B0_MIN+(px+RES-pad)/(W-2*pad)*(B0_MAX-B0_MIN),b1b=B1_MIN+(1-(py+RES-pad)/(H-2*pad))*(B1_MAX-B1_MIN);
+    const la=loss3(b0a,b1a),lb=loss3(b0b,b1b);
+    if((la<lv)!==(lb<lv)){ctx.beginPath();ctx.arc(px,py,1,0,Math.PI*2);ctx.stroke();}
+  }
+}
+const LR3=0.18, STEPS3=32;
+let gdPath3=[],start3={b0:-0.4,b1:3.6},cur3={...start3};
+gdPath3.push({...cur3});
+for(let i=0;i<STEPS3;i++){
+  const d0=cur3.b0-OPT.b0,d1=cur3.b1-OPT.b1,g0=2*d0+0.5*d1,g1=2*d1+0.5*d0;
+  cur3={b0:cur3.b0-LR3*g0,b1:cur3.b1-LR3*g1}; gdPath3.push({...cur3});
+}
+let gdCache3=null, cfCache3=null;
+const gdCanvas3=document.getElementById('gd'), gdCtx3=gdCanvas3.getContext('2d');
+const cfCanvas3=document.getElementById('cf'), cfCtx3=cfCanvas3.getContext('2d');
+
+function drawGD3(stepFloat){
+  if(!gdCache3){const off=document.createElement('canvas');off.width=GW;off.height=GH;drawContours3(off.getContext('2d'),GW,GH,GPAD);gdCache3=off;}
+  gdCtx3.clearRect(0,0,GW,GH); gdCtx3.drawImage(gdCache3,0,0);
+  gdCtx3.fillStyle='rgba(30,41,59,0.4)';gdCtx3.font='10px Courier New';
+  gdCtx3.fillText('β₀',GW-GPAD+4,GH-GPAD+4);gdCtx3.fillText('β₁',GPAD-18,GPAD-6);
+  const[ox,oy]=gdToC(OPT.b0,OPT.b1);
+  gdCtx3.beginPath();gdCtx3.arc(ox,oy,7,0,Math.PI*2);gdCtx3.fillStyle='#fbbf24';
+  gdCtx3.shadowColor='#fbbf24';gdCtx3.shadowBlur=12;gdCtx3.fill();gdCtx3.shadowBlur=0;
+  gdCtx3.fillStyle='#92400e';gdCtx3.font='bold 10px Courier New';gdCtx3.fillText('minimum',ox+9,oy+4);
+  const step=Math.floor(stepFloat),frac=stepFloat-step;
+  if(step>0){
+    gdCtx3.beginPath();gdCtx3.strokeStyle='rgba(220,38,38,0.7)';gdCtx3.lineWidth=2;
+    const[sx,sy]=gdToC(gdPath3[0].b0,gdPath3[0].b1);gdCtx3.moveTo(sx,sy);
+    for(let i=1;i<=Math.min(step,gdPath3.length-1);i++){const[px,py]=gdToC(gdPath3[i].b0,gdPath3[i].b1);gdCtx3.lineTo(px,py);}
+    if(step<gdPath3.length-1){
+      const[px0,py0]=gdToC(gdPath3[step].b0,gdPath3[step].b1),[px1,py1]=gdToC(gdPath3[step+1].b0,gdPath3[step+1].b1);
+      gdCtx3.lineTo(px0+(px1-px0)*frac,py0+(py1-py0)*frac);
+    }
+    gdCtx3.stroke();
+  }
+  for(let i=0;i<=Math.min(step,gdPath3.length-1);i++){
+    const[px,py]=gdToC(gdPath3[i].b0,gdPath3[i].b1);
+    gdCtx3.beginPath();gdCtx3.arc(px,py,i===0?5:3,0,Math.PI*2);
+    gdCtx3.fillStyle=i===0?'#f87171':'#dc2626';gdCtx3.fill();
+  }
+  if(step<gdPath3.length-1){
+    const[px0,py0]=gdToC(gdPath3[step].b0,gdPath3[step].b1),[px1,py1]=gdToC(gdPath3[step+1].b0,gdPath3[step+1].b1);
+    const cx=px0+(px1-px0)*frac,cy=py0+(py1-py0)*frac;
+    gdCtx3.beginPath();gdCtx3.arc(cx,cy,5,0,Math.PI*2);
+    gdCtx3.fillStyle='#fff';gdCtx3.strokeStyle='#dc2626';gdCtx3.lineWidth=2;gdCtx3.fill();gdCtx3.stroke();
+  }
+  gdCtx3.fillStyle='rgba(220,38,38,0.9)';gdCtx3.font='bold 12px Courier New';
+  gdCtx3.fillText(`step ${Math.min(step,STEPS3)} / ${STEPS3}`,GPAD+4,GPAD+16);
+}
+
+function drawCF3(progress){
+  if(!cfCache3){const off=document.createElement('canvas');off.width=GW;off.height=GH;drawContours3(off.getContext('2d'),GW,GH,GPAD);cfCache3=off;}
+  cfCtx3.clearRect(0,0,GW,GH); cfCtx3.drawImage(cfCache3,0,0);
+  cfCtx3.fillStyle='rgba(30,41,59,0.4)';cfCtx3.font='10px Courier New';
+  cfCtx3.fillText('β₀',GW-GPAD+4,GH-GPAD+4);cfCtx3.fillText('β₁',GPAD-18,GPAD-6);
+  const[ox,oy]=cfToC(OPT.b0,OPT.b1);
+  cfCtx3.beginPath();cfCtx3.arc(ox,oy,7,0,Math.PI*2);cfCtx3.fillStyle='#fbbf24';
+  cfCtx3.shadowColor='#fbbf24';cfCtx3.shadowBlur=12;cfCtx3.fill();cfCtx3.shadowBlur=0;
+  cfCtx3.fillStyle='#92400e';cfCtx3.font='bold 10px Courier New';cfCtx3.fillText('minimum',ox+9,oy+4);
+  if(progress>0){
+    const[sx,sy]=cfToC(start3.b0,start3.b1),p=Math.min(progress,1);
+    const ex=sx+(ox-sx)*p,ey=sy+(oy-sy)*p;
+    cfCtx3.beginPath();cfCtx3.strokeStyle='#16a34a';cfCtx3.lineWidth=2.5;
+    cfCtx3.shadowColor='#16a34a';cfCtx3.shadowBlur=6;cfCtx3.moveTo(sx,sy);cfCtx3.lineTo(ex,ey);cfCtx3.stroke();cfCtx3.shadowBlur=0;
+    if(p>0.05){
+      const angle=Math.atan2(ey-sy,ex-sx);
+      cfCtx3.beginPath();cfCtx3.fillStyle='#16a34a';cfCtx3.moveTo(ex,ey);
+      cfCtx3.lineTo(ex-10*Math.cos(angle-0.4),ey-10*Math.sin(angle-0.4));
+      cfCtx3.lineTo(ex-10*Math.cos(angle+0.4),ey-10*Math.sin(angle+0.4));
+      cfCtx3.closePath();cfCtx3.fill();
+    }
+    cfCtx3.beginPath();cfCtx3.arc(sx,sy,5,0,Math.PI*2);cfCtx3.fillStyle='#f87171';cfCtx3.fill();
+    if(p>0.5){
+      cfCtx3.globalAlpha=Math.min((p-0.5)*3,1);cfCtx3.fillStyle='#15803d';cfCtx3.font='bold 11px Courier New';
+      cfCtx3.fillText('β=(XᵀX)⁻¹Xᵀy',(sx+ox)/2-50,(sy+oy)/2-10);cfCtx3.globalAlpha=1;
+    }
+    if(p>=1){cfCtx3.fillStyle='#15803d';cfCtx3.font='bold 12px Courier New';cfCtx3.fillText('✓ exact solution!',GPAD+4,GPAD+16);}
+  }
+}
+
+const PHASE_GD=180,PHASE_HOLD=40,PHASE_CF=40,PHASE_HOLD2=80;
+const PHASE_TOTAL=PHASE_GD+PHASE_HOLD+PHASE_CF+PHASE_HOLD2;
+let frame3=0,tick3=0;
+const stepBadge=document.getElementById('stepBadge'), info3El=document.getElementById('info3');
+function animate3(){
+  tick3++; if(tick3%3===0) frame3++;
+  const f=frame3%PHASE_TOTAL;
+  let gdStep,cfProg,info;
+  if(f<PHASE_GD){
+    gdStep=(f/PHASE_GD)*STEPS3; cfProg=0;
+    const s=Math.floor(gdStep),l=loss3(gdPath3[Math.min(s,gdPath3.length-1)].b0,gdPath3[Math.min(s,gdPath3.length-1)].b1);
+    stepBadge.textContent=`step ${s} / ${STEPS3}`; stepBadge.style.background='#fee2e2';
+    info=`Gradient Descent: step <b style="color:#dc2626">${s}</b> of ${STEPS3} — loss = <b>${l.toFixed(4)}</b><br>Each step computes the gradient and moves a little closer to the minimum.`;
+  } else if(f<PHASE_GD+PHASE_HOLD){
+    gdStep=STEPS3; cfProg=0; stepBadge.textContent=`done in ${STEPS3} steps`;
+    info=`Gradient Descent finished in <b style="color:#dc2626">${STEPS3} steps</b>. Real problems can take thousands of iterations.`;
+  } else if(f<PHASE_GD+PHASE_HOLD+PHASE_CF){
+    gdStep=STEPS3; cfProg=(f-PHASE_GD-PHASE_HOLD)/PHASE_CF;
+    info=`Closed-form: one matrix multiplication → <b style="color:#15803d">exact answer</b>, no iteration needed.`;
+  } else {
+    gdStep=STEPS3; cfProg=1;
+    info=`<b style="color:#dc2626">${STEPS3} steps</b> vs <b style="color:#15803d">1 calculation</b>. When an exact solution exists, why iterate?`;
+  }
+  drawGD3(gdStep); drawCF3(cfProg); info3El.innerHTML=info;
+  requestAnimationFrame(animate3);
+}
+animate3();
+</script>
+</body>
+</html>
